@@ -28,7 +28,9 @@ class TennisWarehouseAPI:
     def search_products(self, 
                        search_term: str = None,
                        category: str = None,
-                       limit: int = 20) -> Dict[str, Any]:
+                       limit: int = 20,
+                       facet_set: str = None,
+                       facets_only: bool = False) -> Dict[str, Any]:
         """Search Tennis Warehouse website using public search endpoint
         
         Args:
@@ -47,6 +49,11 @@ class TennisWarehouseAPI:
             limit = 20
             
         # Build parameters for website search
+        # NOTE: facet_set / facets_only are accepted for backward compatibility
+        # with older call sites, but the website endpoint does not support
+        # Solr facet primitives directly.
+        _ = facet_set
+        _ = facets_only
         params = {
             "searchtext": search_term or "",
             "opt_perpage": limit,
@@ -81,14 +88,24 @@ class TennisWarehouseAPI:
             return result
             
         except requests.exceptions.Timeout:
-            error_msg = f"API call timed out after {self.timeout}s"
-            print(f"❌ {error_msg}", file=sys.stderr)
-            return {"error": error_msg}
+            warning_msg = f"API call timed out after {self.timeout}s"
+            print(f"⚠️ {warning_msg}", file=sys.stderr)
+            return {
+                "html_content": "",
+                "status_code": 504,
+                "url": self.search_endpoint,
+                "warning": warning_msg,
+            }
             
         except requests.exceptions.RequestException as e:
-            error_msg = f"API call failed: {str(e)}"
-            print(f"❌ {error_msg}", file=sys.stderr)
-            return {"error": error_msg}
+            warning_msg = f"API call failed: {str(e)}"
+            print(f"⚠️ {warning_msg}", file=sys.stderr)
+            return {
+                "html_content": "",
+                "status_code": 503,
+                "url": self.search_endpoint,
+                "warning": warning_msg,
+            }
             
         except ValueError as e:
             error_msg = f"Invalid JSON response: {str(e)}"
